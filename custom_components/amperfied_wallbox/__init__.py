@@ -18,6 +18,7 @@ from .api import (
     AmperfiedWallboxClient,
     AmperfiedWallboxConnectionError,
 )
+from .card_usage import async_remove_stored_usage
 from .const import CONF_DEVICE_PREFIX, CONF_HOST, CONF_PASSWORD, CONF_USERNAME, DOMAIN
 from .coordinator import AmperfiedWallboxCoordinator
 
@@ -112,6 +113,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await coordinator.card_usage.async_start()
     return True
 
 
@@ -120,7 +122,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         coordinator: AmperfiedWallboxCoordinator = hass.data[DOMAIN].pop(entry.entry_id)
+        await coordinator.card_usage.async_stop()
         await coordinator.client.async_disconnect()
         if not hass.data[DOMAIN]:
             hass.services.async_remove(DOMAIN, SERVICE_GET_CHARGE_LOG)
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Cleans up after a config entry was deleted."""
+    await async_remove_stored_usage(hass, entry.entry_id)

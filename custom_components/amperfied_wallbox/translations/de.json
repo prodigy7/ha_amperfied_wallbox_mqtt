@@ -27,6 +27,21 @@
       "reauth_successful": "Erneute Anmeldung war erfolgreich."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kosten pro Karte",
+        "data": {
+          "price_per_kwh": "Strompreis",
+          "recalculate_costs": "Alle bisherigen Kosten neu berechnen"
+        },
+        "data_description": {
+          "price_per_kwh": "Für die Kostenstatistik pro RFID-Karte. Ein neuer Preis gilt erst ab jetzt. Leer lassen, wenn keine Kosten berechnet werden sollen.",
+          "recalculate_costs": "Wendet den Preis oben auch auf alle bisherigen Ladungen an."
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "charging_power": {"name": "Ladeleistung"},

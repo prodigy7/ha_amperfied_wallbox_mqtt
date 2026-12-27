@@ -21,7 +21,10 @@ async def test_service_returns_the_charge_log(tmp_path: Path) -> None:
     hass.config_entries = MagicMock(async_forward_entry_setups=AsyncMock())
     client = MagicMock(async_get_charge_log=AsyncMock(return_value=CHARGE_LOG))
     coordinator = SimpleNamespace(
-        client=client, async_setup=AsyncMock(), async_set_update_error=MagicMock()
+        client=client,
+        async_setup=AsyncMock(),
+        async_set_update_error=MagicMock(),
+        card_usage=MagicMock(async_start=AsyncMock()),
     )
     entry: Any = SimpleNamespace(
         entry_id="test_entry",

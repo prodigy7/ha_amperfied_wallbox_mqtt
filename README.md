@@ -29,8 +29,8 @@ MQTT5-over-WebSocket API (no Modbus needed, web UI features remain usable).
 
 Once set up, all entities, the manual charge-authorization/pause/resume buttons, the Boost
 switch, and the `get_charge_log` service become available immediately; no further configuration
-is needed. See "Robustness" below for what happens if the wallbox is temporarily unreachable or
-the password changes later.
+is needed (optional: a price per kWh, see "Energy and costs per RFID card"). See "Robustness"
+below for what happens if the wallbox is temporarily unreachable or the password changes later.
 
 ## Status
 
@@ -41,7 +41,8 @@ temperature, EV/wallbox/energy-manager state, limit reason, phase switch state, 
 authorization source, solar surplus/grid/house power, last charge session), 2 binary sensors
 (EV connected, using default password), 3 buttons (manual charge authorization, pause charging,
 resume charging), a Boost switch (forces the charging current, bypassing PV-surplus/load-
-management strategy -- see issue #1), a `get_charge_log` service, RFID/device-detail
+management strategy -- see issue #1), energy and cost statistics per RFID card (see below), a
+`get_charge_log` service, RFID/device-detail
 diagnostics, and device info (firmware/hardware version, serial, MAC addresses) on the HA
 device page.
 
@@ -68,6 +69,59 @@ in, not charging" instead of `B2`. Automations and templates use the untranslate
 **Breaking change in 0.2.0:** Home Assistant only translates lowercase state keys, so the states
 changed from the wallbox's raw spelling (`B2` -> `b2`, `Charging` -> `charging`, `SuspendedEV` ->
 `suspended_ev`). Adjust automations and templates that compare against the old values.
+
+### Energy and costs per RFID card
+
+The integration books every increase of the wallbox's energy meter to whoever authorized the
+charging session, and publishes the result as hourly long-term statistics:
+
+| Statistic | Meaning |
+|---|---|
+| `Wallbox: <card label>` | Energy charged with this RFID card (cards without a label: `RFID card <code>`) |
+| `Wallbox: Web interface`, `Wallbox: App` | Sessions authorized without a card. The "Authorize charging" button counts as web interface |
+| `Wallbox: Not assigned` | Standby consumption, and sessions missing in the wallbox's charge log |
+| `... (cost)` | The same as costs, if an energy price is configured |
+
+All energy statistics together add up to the wallbox's own meter. They are statistics, not
+entities, so they show up in the Energy dashboard and in statistics cards, but not in the entity
+list. New values appear shortly after each full hour.
+
+**The past:** on the first start, the statistics are filled retroactively from the wallbox's
+charge log, as far back as Home Assistant has recorded the "Total energy" sensor. Times when Home
+Assistant was not running or not connected are filled in the same way.
+
+**Costs:** enter your price per kWh in **Settings → Devices & Services → Amperfied Wallbox →
+Configure**. The first price also applies to the past. Later changes only apply from then on,
+unless you select "Recalculate all past costs". It is a fixed price: dynamic tariffs and free
+solar power are not considered.
+
+**Energy dashboard:** add the energy statistics under **Settings → Dashboards → Energy →
+Individual devices**. If the wallbox itself is already listed there, select it as the upstream
+device of each card, otherwise the energy is counted twice. The dashboard shows no costs for
+individual devices, use a statistics card for them.
+
+**Dashboard card:** add a "Statistics graph" card and pick the statistics by their name. In YAML
+you need their IDs, which are listed in the **Statistics** tab of **Tools** ("Developer Tools"
+before Home Assistant 2026.8), search for "Wallbox":
+
+```yaml
+type: statistics-graph
+title: Charging costs per card
+chart_type: bar
+period: month        # or day, week, year
+days_to_show: 365
+stat_types:
+  - change
+entities:            # your own IDs; the ones ending in _energy show the consumption
+  - amperfied_wallbox:abcd1234_card_0a1b2c3d_cost
+  - amperfied_wallbox:abcd1234_unassigned_cost
+```
+
+Don't set a `name` for the entries if you want the card to follow a renamed RFID card.
+
+**Good to know:** a card is recognized by its ID, so it keeps its statistics when you rename it on
+the wallbox. The new name appears after the next full hour. The ID itself is only used as a hash.
+The wallbox knows cards, not cars: to tell cars apart, use a separate card for each.
 
 ### Usage examples
 
@@ -164,7 +218,8 @@ automation:
           entity_id: button.amperfied_wallbox_resume_charging
 ```
 
-**Attribute costs per driver/RFID card for billing** (the wallbox itself doesn't know prices,
+**Attribute costs per driver/RFID card for billing** (as a notification; for charts see "Energy
+and costs per RFID card" above. The wallbox itself doesn't know prices,
 and it can't recognize *which car* is plugged in -- there's no vehicle-level communication over
 the charging pilot signal, no VIN/ISO-15118 exchange. What it does know is *which RFID card*
 authorized each session, via `authentication.label`/`authentication.source` in the charge log.

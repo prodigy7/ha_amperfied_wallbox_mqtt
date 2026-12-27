@@ -19,6 +19,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .api import AmperfiedWallboxClient
+from .card_usage import CardUsage
 from .const import (
     DOMAIN,
     EV_STATE_NO_CAR,
@@ -70,6 +71,7 @@ class AmperfiedWallboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.entry = entry
         self.client = client
+        self.card_usage = CardUsage(hass, self)
         self._refresh_task: asyncio.Task[None] | None = None
         # Filled in with model/sw_version/hw_version/serial_number during
         # async_setup(); shared by all entities so the HA device page shows

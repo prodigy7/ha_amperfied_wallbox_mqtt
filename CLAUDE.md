@@ -87,6 +87,11 @@ logging via the standard HA per-integration logger), and a Boost/ForceCurrent `s
 Also supports multiple wallboxes as separate config entries (no `single_config_entry`
 restriction).
 
+`card_usage.py` books the energy meter per RFID card and publishes external long-term statistics
+(energy and cost, not entities). Rules to keep: compare meter readings, not clocks; everything
+booked must add up to the meter; card uuids only as a hash, never in statistic IDs or logs; nothing
+may wait for the recorder before Home Assistant has started.
+
 Static analysis of the wallbox's own frontend JS bundle (served at `/assets/index-*.js`) has
 proven to be a very productive way to find command topics and payload shapes without needing to
 trigger every action manually in the UI while sniffing -- see PROTOCOL.md's "Not yet

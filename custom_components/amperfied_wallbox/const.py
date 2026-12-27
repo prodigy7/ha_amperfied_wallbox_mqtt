@@ -11,6 +11,8 @@ DOMAIN = "amperfied_wallbox"
 CONF_HOST = "host"
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"
+CONF_PRICE_PER_KWH = "price_per_kwh"  # option, see card_usage.py
+CONF_RECALCULATE_COSTS = "recalculate_costs"  # one-shot, never stored
 CONF_DEVICE_PREFIX = "device_prefix"  # e.g. "hdm-smart-connect-abc123"
 
 DEFAULT_PORT = 443

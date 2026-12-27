@@ -27,6 +27,21 @@
       "reauth_successful": "Re-authentication was successful."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Costs per card",
+        "data": {
+          "price_per_kwh": "Energy price",
+          "recalculate_costs": "Recalculate all past costs"
+        },
+        "data_description": {
+          "price_per_kwh": "Used for the cost statistics per RFID card. A new price only applies from now on. Leave empty for no costs.",
+          "recalculate_costs": "Applies the price above to all past charging sessions as well."
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "charging_power": {"name": "Charging power"},
