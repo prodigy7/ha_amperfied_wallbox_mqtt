@@ -109,7 +109,7 @@ async def main() -> None:
         print(f"Setting up against {host} ...")
         await coordinator.async_setup()
         print("Setup succeeded.")
-        print("device_info:", dict(coordinator.device_info))
+        print("device_info:", coordinator.device_info)
 
         await asyncio.sleep(3)  # let a few telemetry updates arrive
 

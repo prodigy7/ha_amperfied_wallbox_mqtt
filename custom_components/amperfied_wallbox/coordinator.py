@@ -76,12 +76,23 @@ class AmperfiedWallboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Filled in with model/sw_version/hw_version/serial_number during
         # async_setup(); shared by all entities so the HA device page shows
         # real firmware/hardware info instead of just the static basics.
-        self.device_info: DeviceInfo = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name="Amperfied Wallbox",
-            manufacturer="Amperfied / Heidelberg",
-            model="connect.solar",
-        )
+        self.device_info: DeviceInfo = self._build_device_info({})
+
+    def _build_device_info(self, details: dict[str, Any]) -> DeviceInfo:
+        """Builds the DeviceInfo from the static basics plus `details`.
+
+        Always built in one go instead of being changed afterwards: DeviceInfo
+        is a dict in older Home Assistant versions and a dataclass in newer
+        ones, and only the constructor works the same way in both.
+        """
+        fields: dict[str, Any] = {
+            "identifiers": {(DOMAIN, self.entry.entry_id)},
+            "name": "Amperfied Wallbox",
+            "manufacturer": "Amperfied / Heidelberg",
+            "model": "connect.solar",
+            **details,
+        }
+        return DeviceInfo(**fields)
 
     async def _async_on_telemetry(self, topic: str, value: Any) -> None:
         """Callback for incoming telemetry, passed through from api.py.
@@ -121,18 +132,19 @@ class AmperfiedWallboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         _LOGGER.debug("Fetching one-time device info snapshot")
         device_data = await self.client.async_get_device_info()
 
+        details: dict[str, Any] = {}
         model = _unwrap(device_data.get(TOPIC_EOL_PRODUCT_NAME))
         if model is not None:
-            self.device_info["model"] = model
+            details["model"] = model
         sw_version = _unwrap(device_data.get(TOPIC_EOL_SOFTWARE_VERSION))
         if sw_version is not None:
-            self.device_info["sw_version"] = sw_version
+            details["sw_version"] = sw_version
         hw_version = _unwrap(device_data.get(TOPIC_EOL_HARDWARE_VERSION))
         if hw_version is not None:
-            self.device_info["hw_version"] = hw_version
+            details["hw_version"] = hw_version
         serial_number = _unwrap(device_data.get(TOPIC_EOL_BOX_SERIAL))
         if serial_number is not None:
-            self.device_info["serial_number"] = serial_number
+            details["serial_number"] = serial_number
 
         connections: set[tuple[str, str]] = set()
         for mac_topic in (TOPIC_EOL_ETH0_MAC, TOPIC_EOL_WIFI_MAC):
@@ -140,7 +152,8 @@ class AmperfiedWallboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if mac is not None:
                 connections.add((dr.CONNECTION_NETWORK_MAC, mac))
         if connections:
-            self.device_info["connections"] = connections
+            details["connections"] = connections
+        self.device_info = self._build_device_info(details)
 
         # Merge the raw (still dict-wrapped-where-applicable) device data into
         # self.data too, keyed by topic like telemetry -- e.g. so a binary
