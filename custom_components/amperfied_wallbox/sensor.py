@@ -9,9 +9,10 @@ Notes on individual sensors:
   TOTAL_INCREASING, device_class ENERGY.
 - powermeter/power is instantaneous power -> state_class MEASUREMENT,
   device_class POWER.
-- power/evState is a string enum (A1, B, C, ...) -> consider a dedicated
-  translation/mapping to readable states (see translations/de.json for
-  suggestions).
+- The text states (evState, wbState, emState, ...) are ENUM sensors. Home
+  Assistant only translates lowercase state keys, so the raw wallbox values
+  are converted by _state_key ("B2" -> "b2", "SuspendedEV" -> "suspended_ev").
+  The readable texts live in strings.json/translations.
 - powermeter/powerPerPhases and powermeter/sensor are semicolon-separated
   strings (see PROTOCOL.md); per-phase sensors pull one field out via
   value_fn and are marked as diagnostic entities (technical detail, not a
@@ -21,6 +22,7 @@ Notes on individual sensors:
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -63,6 +65,55 @@ from .const import (
     TOPIC_WB_STATE,
 )
 from .coordinator import AmperfiedWallboxCoordinator
+
+# Values each text state is known to take, as translation keys (see _state_key).
+# Sources: PROTOCOL.md (observed live, plus the limiter/source enum from the
+# wallbox's frontend); c1/e/f from EN 61851-1, finishing/reserved/faulted from
+# the OCPP 1.6 status names wbState follows. Values missing here still work:
+# they are shown untranslated, see AmperfiedWallboxSensor.options.
+EV_STATES = ["a1", "a2", "b1", "b2", "c1", "c2", "e", "f"]
+WALLBOX_STATES = [
+    "available",
+    "preparing",
+    "charging",
+    "suspended_ev",
+    "suspended_evse",
+    "finishing",
+    "reserved",
+    "faulted",
+]
+ENERGY_MANAGER_STATES = [
+    "available",
+    "car_pluged_in",  # typo sent by the wallbox
+    "limit_current",
+    "limit_reset",
+    "pause",
+    "force_current",
+]
+PHASE_SWITCH_STATES = ["ready"]
+_SOURCES = [
+    "none",
+    "app",
+    "derating",
+    "dyn_lmm",
+    "static_lmm",
+    "hems",
+    "loadbalancer",
+    "modbustcp",
+    "ocpp",
+    "powermeter_fail_safe",
+    "pv",
+    "schedule",
+    "watchdog",
+    "web",
+]
+LIMITERS = [*_SOURCES, "nocar", "em"]
+CHARGE_PERMISSION_SOURCES = [*_SOURCES, "rfid"]
+
+
+def _state_key(value: Any) -> str:
+    """Converts a raw wallbox state to a translation key (lowercase snake_case)."""
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(value)).lower()
 
 
 def _semicolon_field(raw: Any, index: int, ndigits: int | None = None) -> float | None:
@@ -198,11 +249,15 @@ SENSOR_DESCRIPTIONS: tuple[AmperfiedWallboxSensorDescription, ...] = (
         key="ev_state",
         translation_key="ev_state",
         topic=TOPIC_EV_STATE,
+        device_class=SensorDeviceClass.ENUM,
+        options=EV_STATES,
     ),
     AmperfiedWallboxSensorDescription(
         key="wallbox_state",
         translation_key="wallbox_state",
         topic=TOPIC_WB_STATE,
+        device_class=SensorDeviceClass.ENUM,
+        options=WALLBOX_STATES,
     ),
     AmperfiedWallboxSensorDescription(
         key="power_limit",
@@ -216,6 +271,8 @@ SENSOR_DESCRIPTIONS: tuple[AmperfiedWallboxSensorDescription, ...] = (
         key="energy_manager_state",
         translation_key="energy_manager_state",
         topic=TOPIC_EM_STATE,
+        device_class=SensorDeviceClass.ENUM,
+        options=ENERGY_MANAGER_STATES,
     ),
     AmperfiedWallboxSensorDescription(
         key="active_phases",
@@ -227,18 +284,24 @@ SENSOR_DESCRIPTIONS: tuple[AmperfiedWallboxSensorDescription, ...] = (
         key="limiter",
         translation_key="limiter",
         topic=TOPIC_LIMITER,
+        device_class=SensorDeviceClass.ENUM,
+        options=LIMITERS,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     AmperfiedWallboxSensorDescription(
         key="phase_switch_state",
         translation_key="phase_switch_state",
         topic=TOPIC_PHASE_SWITCH_STATE,
+        device_class=SensorDeviceClass.ENUM,
+        options=PHASE_SWITCH_STATES,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     AmperfiedWallboxSensorDescription(
         key="charge_permission_source",
         translation_key="charge_permission_source",
         topic=TOPIC_CHARGE_PERMISSION,
+        device_class=SensorDeviceClass.ENUM,
+        options=CHARGE_PERMISSION_SOURCES,
         value_fn=_charge_permission_source,
         attributes_fn=_charge_permission_attributes,
     ),
@@ -362,7 +425,27 @@ class AmperfiedWallboxSensor(CoordinatorEntity[AmperfiedWallboxCoordinator], Sen
         self._attr_device_info = coordinator.device_info
 
     @property
+    def options(self) -> list[str] | None:
+        """Known states of an ENUM sensor, plus the current one if it is new.
+
+        Home Assistant rejects ENUM states that are not in options. A value
+        nobody has seen yet should show up untranslated, not break the sensor.
+        """
+        options = self.entity_description.options
+        if options is None:
+            return None
+        value = self.native_value
+        return options if value is None or value in options else [*options, value]
+
+    @property
     def native_value(self) -> Any:
+        """The topic's value; text states are converted to translation keys."""
+        value = self._raw_value()
+        if value is not None and self.device_class is SensorDeviceClass.ENUM:
+            return _state_key(value)
+        return value
+
+    def _raw_value(self) -> Any:
         """Extracts the value from coordinator.data for this topic.
 
         Uses entity_description.value_fn if given (for semicolon-separated

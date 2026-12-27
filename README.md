@@ -54,6 +54,21 @@ wallbox's own installer-configured `hwCurrentLimit`, never a value entered in Ho
 see `CLAUDE.md` point 8. See `PROTOCOL.md` for the full protocol
 documentation and `CLAUDE.md` for the project brief.
 
+### Status values
+
+The status sensors show readable, translated texts (English and German) in the UI, e.g. "Plugged
+in, not charging" instead of `B2`. Automations and templates use the untranslated state key:
+
+| Sensor | State keys |
+|---|---|
+| EV state | `a1`/`a2` no vehicle, `b1` waiting for authorization, `b2` plugged in but not charging, `c2` charging |
+| Wallbox state | `available`, `preparing`, `charging`, `suspended_ev` (paused by the vehicle), `suspended_evse` (paused by the wallbox) |
+| Energy manager state | `available`, `car_pluged_in`, `limit_current`, `limit_reset`, `pause`, `force_current` |
+
+**Breaking change in 0.2.0:** Home Assistant only translates lowercase state keys, so the states
+changed from the wallbox's raw spelling (`B2` -> `b2`, `Charging` -> `charging`, `SuspendedEV` ->
+`suspended_ev`). Adjust automations and templates that compare against the old values.
+
 ### Usage examples
 
 Entity IDs below assume the default device name ("Amperfied Wallbox") and are only
@@ -133,7 +148,7 @@ automation:
     condition:
       - condition: state
         entity_id: sensor.amperfied_wallbox_wallbox_state
-        state: "Charging"
+        state: "charging"
     action:
       - action: button.press
         target:
