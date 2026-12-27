@@ -98,10 +98,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN][entry.entry_id] = coordinator
 
     if not hass.services.has_service(DOMAIN, SERVICE_GET_CHARGE_LOG):
+        # Must be an async function: Home Assistant does not await the
+        # coroutine a plain lambda would return.
+        async def _handle_get_charge_log(call: ServiceCall) -> ServiceResponse:
+            return await _async_handle_get_charge_log(hass, call)
+
         hass.services.async_register(
             DOMAIN,
             SERVICE_GET_CHARGE_LOG,
-            lambda call: _async_handle_get_charge_log(hass, call),
+            _handle_get_charge_log,
             schema=SERVICE_GET_CHARGE_LOG_SCHEMA,
             supports_response=SupportsResponse.ONLY,
         )
