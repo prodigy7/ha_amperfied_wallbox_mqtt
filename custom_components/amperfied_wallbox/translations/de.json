@@ -36,17 +36,88 @@
         "name": "Fahrzeugstatus",
         "state": {
           "a1": "Kein Fahrzeug",
-          "b": "Angesteckt",
-          "c": "Laedt"
+          "a2": "Kein Fahrzeug",
+          "b1": "Angesteckt, wartet auf Freigabe",
+          "b2": "Angesteckt, lädt nicht",
+          "c1": "Ladebereit, wartet auf Wallbox",
+          "c2": "Lädt",
+          "e": "Fehler (E)",
+          "f": "Fehler (F)"
         }
       },
-      "wallbox_state": {"name": "Wallbox-Status"},
+      "wallbox_state": {
+        "name": "Wallbox-Status",
+        "state": {
+          "available": "Bereit",
+          "preparing": "Vorbereitung",
+          "charging": "Lädt",
+          "suspended_ev": "Vom Fahrzeug pausiert",
+          "suspended_evse": "Von der Wallbox pausiert",
+          "finishing": "Wird beendet",
+          "reserved": "Reserviert",
+          "faulted": "Störung"
+        }
+      },
       "power_limit": {"name": "Leistungslimit"},
-      "energy_manager_state": {"name": "Energy-Manager-Status"},
+      "energy_manager_state": {
+        "name": "Energy-Manager-Status",
+        "state": {
+          "available": "Bereit",
+          "car_pluged_in": "Fahrzeug angesteckt",
+          "limit_current": "Regelt den Ladestrom",
+          "limit_reset": "Limit wird zurückgesetzt",
+          "pause": "Pausiert",
+          "force_current": "Boost aktiv"
+        }
+      },
       "active_phases": {"name": "Aktive Phasen"},
-      "limiter": {"name": "Limit-Grund"},
-      "phase_switch_state": {"name": "Phasenumschaltungs-Status"},
-      "charge_permission_source": {"name": "Ladefreigabe-Quelle"},
+      "limiter": {
+        "name": "Limit-Grund",
+        "state": {
+          "none": "Keine Begrenzung",
+          "app": "App",
+          "derating": "Leistungsreduzierung (Derating)",
+          "dyn_lmm": "Dynamisches Lastmanagement",
+          "static_lmm": "Statisches Lastmanagement",
+          "hems": "Heim-Energiemanagement",
+          "loadbalancer": "Lastverteilung",
+          "modbustcp": "Modbus TCP",
+          "ocpp": "OCPP-Backend",
+          "powermeter_fail_safe": "Ausfallschutz Stromzähler",
+          "pv": "PV-Überschuss",
+          "schedule": "Zeitplan",
+          "watchdog": "Watchdog",
+          "web": "Weboberfläche",
+          "nocar": "Kein Fahrzeug",
+          "em": "Energiemanager"
+        }
+      },
+      "phase_switch_state": {
+        "name": "Phasenumschaltungs-Status",
+        "state": {
+          "ready": "Bereit"
+        }
+      },
+      "charge_permission_source": {
+        "name": "Ladefreigabe-Quelle",
+        "state": {
+          "none": "Keine Freigabe",
+          "app": "App",
+          "derating": "Leistungsreduzierung (Derating)",
+          "dyn_lmm": "Dynamisches Lastmanagement",
+          "static_lmm": "Statisches Lastmanagement",
+          "hems": "Heim-Energiemanagement",
+          "loadbalancer": "Lastverteilung",
+          "modbustcp": "Modbus TCP",
+          "ocpp": "OCPP-Backend",
+          "powermeter_fail_safe": "Ausfallschutz Stromzähler",
+          "pv": "PV-Überschuss",
+          "schedule": "Zeitplan",
+          "watchdog": "Watchdog",
+          "web": "Weboberfläche",
+          "rfid": "RFID-Karte"
+        }
+      },
       "surplus_power": {"name": "PV-Überschussleistung"},
       "grid_power": {"name": "Netzleistung"},
       "house_power": {"name": "Hausverbrauchsleistung"},

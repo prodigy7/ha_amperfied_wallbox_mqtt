@@ -6,9 +6,14 @@ a regression check against actually-observed payload shapes.
 """
 from __future__ import annotations
 
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from homeassistant.components.sensor import SensorDeviceClass
 
 from custom_components.amperfied_wallbox.sensor import (
     SENSOR_DESCRIPTIONS,
@@ -20,6 +25,7 @@ from custom_components.amperfied_wallbox.sensor import (
     _last_session_attributes,
     _last_session_energy,
     _semicolon_field,
+    _state_key,
 )
 
 from .helpers import FakeCoordinator, FakeEntry
@@ -124,13 +130,13 @@ class TestLastSession:
         ("charging_power", 0),
         ("total_energy", 1999.167),
         ("pcb_temperature", 34.0),
-        ("ev_state", "A1"),
-        ("wallbox_state", "Available"),
+        ("ev_state", "a1"),
+        ("wallbox_state", "available"),
         ("power_limit", 0),
-        ("energy_manager_state", "Available"),
+        ("energy_manager_state", "available"),
         ("active_phases", 3),
         ("limiter", "nocar"),
-        ("phase_switch_state", "Ready"),
+        ("phase_switch_state", "ready"),
         ("charge_permission_source", "none"),
         ("surplus_power", 0.0),
         ("grid_power", 0.0),
@@ -148,10 +154,10 @@ def test_native_value_idle(telemetry_idle: dict[str, Any], key: str, expected: A
     ("key", "expected"),
     [
         ("charging_power", 9089),
-        ("ev_state", "C2"),
-        ("wallbox_state", "Charging"),
+        ("ev_state", "c2"),
+        ("wallbox_state", "charging"),
         ("power_limit", 9660),
-        ("energy_manager_state", "LimitCurrent"),
+        ("energy_manager_state", "limit_current"),
         ("limiter", "none"),
         ("charge_permission_source", "rfid"),
         ("power_phase_1", 3054.0),
@@ -189,3 +195,49 @@ def test_charge_permission_source_rich_rfid_attributes(telemetry_charging: dict[
 def test_all_sensor_descriptions_have_unique_keys() -> None:
     keys = [d.key for d in SENSOR_DESCRIPTIONS]
     assert len(keys) == len(set(keys))
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("B2", "b2"),
+        ("SuspendedEV", "suspended_ev"),
+        ("SuspendedEVSE", "suspended_evse"),
+        ("CarPlugedIn", "car_pluged_in"),
+        ("powermeterFailSafe", "powermeter_fail_safe"),
+        ("nocar", "nocar"),
+    ],
+)
+def test_state_key(raw: str, expected: str) -> None:
+    assert _state_key(raw) == expected
+
+
+def test_unknown_state_is_shown_instead_of_rejected() -> None:
+    sensor = _sensor_for({"api/t/chargectrl/wbState": "SomethingNew"}, "wallbox_state")
+    # Set by Home Assistant when the entity is added; state needs it for units.
+    sensor.platform_data = SimpleNamespace(
+        platform_name="amperfied_wallbox",
+        domain="sensor",
+        default_language_platform_translations={},
+    )
+    assert sensor.state == "something_new"
+    assert "something_new" not in (sensor.entity_description.options or [])
+
+
+def test_enum_sensor_without_data() -> None:
+    sensor = _sensor_for({}, "ev_state")
+    assert sensor.native_value is None
+    assert sensor.options == sensor.entity_description.options
+
+
+@pytest.mark.parametrize("file", ["strings.json", "translations/en.json", "translations/de.json"])
+def test_every_enum_state_is_translated(file: str) -> None:
+    component = Path(__file__).parent.parent / "custom_components" / "amperfied_wallbox"
+    sensors = json.loads((component / file).read_text(encoding="utf-8"))["entity"]["sensor"]
+    enums = [d for d in SENSOR_DESCRIPTIONS if d.device_class is SensorDeviceClass.ENUM]
+    assert len(enums) == 6
+    for description in enums:
+        states = sensors[description.translation_key]["state"]
+        assert set(states) == set(description.options or [])
+        # Same key rule as hassfest
+        assert all(re.fullmatch(r"[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?", key) for key in states)

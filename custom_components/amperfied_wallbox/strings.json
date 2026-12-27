@@ -36,17 +36,88 @@
         "name": "EV state",
         "state": {
           "a1": "No vehicle",
-          "b": "Plugged in",
-          "c": "Charging"
+          "a2": "No vehicle",
+          "b1": "Plugged in, waiting for authorization",
+          "b2": "Plugged in, not charging",
+          "c1": "Ready to charge, waiting for the wallbox",
+          "c2": "Charging",
+          "e": "Error (E)",
+          "f": "Error (F)"
         }
       },
-      "wallbox_state": {"name": "Wallbox state"},
+      "wallbox_state": {
+        "name": "Wallbox state",
+        "state": {
+          "available": "Available",
+          "preparing": "Preparing",
+          "charging": "Charging",
+          "suspended_ev": "Paused by the vehicle",
+          "suspended_evse": "Paused by the wallbox",
+          "finishing": "Finishing",
+          "reserved": "Reserved",
+          "faulted": "Fault"
+        }
+      },
       "power_limit": {"name": "Power limit"},
-      "energy_manager_state": {"name": "Energy manager state"},
+      "energy_manager_state": {
+        "name": "Energy manager state",
+        "state": {
+          "available": "Available",
+          "car_pluged_in": "Vehicle plugged in",
+          "limit_current": "Regulating charging current",
+          "limit_reset": "Resetting limit",
+          "pause": "Paused",
+          "force_current": "Boost active"
+        }
+      },
       "active_phases": {"name": "Active phases"},
-      "limiter": {"name": "Limit reason"},
-      "phase_switch_state": {"name": "Phase switch state"},
-      "charge_permission_source": {"name": "Charge authorization source"},
+      "limiter": {
+        "name": "Limit reason",
+        "state": {
+          "none": "No limit",
+          "app": "App",
+          "derating": "Derating",
+          "dyn_lmm": "Dynamic load management",
+          "static_lmm": "Static load management",
+          "hems": "Home energy management system",
+          "loadbalancer": "Load balancer",
+          "modbustcp": "Modbus TCP",
+          "ocpp": "OCPP backend",
+          "powermeter_fail_safe": "Power meter fail-safe",
+          "pv": "PV surplus",
+          "schedule": "Schedule",
+          "watchdog": "Watchdog",
+          "web": "Web interface",
+          "nocar": "No vehicle",
+          "em": "Energy manager"
+        }
+      },
+      "phase_switch_state": {
+        "name": "Phase switch state",
+        "state": {
+          "ready": "Ready"
+        }
+      },
+      "charge_permission_source": {
+        "name": "Charge authorization source",
+        "state": {
+          "none": "Not authorized",
+          "app": "App",
+          "derating": "Derating",
+          "dyn_lmm": "Dynamic load management",
+          "static_lmm": "Static load management",
+          "hems": "Home energy management system",
+          "loadbalancer": "Load balancer",
+          "modbustcp": "Modbus TCP",
+          "ocpp": "OCPP backend",
+          "powermeter_fail_safe": "Power meter fail-safe",
+          "pv": "PV surplus",
+          "schedule": "Schedule",
+          "watchdog": "Watchdog",
+          "web": "Web interface",
+          "rfid": "RFID card"
+        }
+      },
       "surplus_power": {"name": "Solar surplus power"},
       "grid_power": {"name": "Grid power"},
       "house_power": {"name": "House power"},
