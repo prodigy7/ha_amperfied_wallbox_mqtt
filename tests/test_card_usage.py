@@ -89,7 +89,10 @@ async def usage(tmp_path: Path, published: dict[str, list[Any]]) -> Any:
     coordinator: Any = SimpleNamespace(
         data={},
         last_update_success=True,
-        client=SimpleNamespace(async_get_charge_log=AsyncMock(return_value={"value": []})),
+        client=SimpleNamespace(
+            async_get_charge_log=AsyncMock(return_value={"value": []}),
+            async_get_rfid_list=AsyncMock(return_value=[]),
+        ),
         entry=SimpleNamespace(entry_id="01TESTENTRY", options={"price_per_kwh": 0.5}),
     )
     instance = CardUsage(hass, coordinator)
@@ -282,3 +285,26 @@ async def test_recalculating_costs_takes_effect_immediately(
     assert usage._cards["card_x"]["cost"] is None
     assert flow.hass.config_entries.async_schedule_reload.call_count == reloads
     flow.async_create_entry.assert_called_once_with(data={"price_per_kwh": new_price})
+
+
+@pytest.mark.asyncio
+async def test_renamed_card_updates_the_statistics_without_a_new_session(
+    usage: Any, published: dict[str, list[Any]]
+) -> None:
+    await _catch_up(usage, _at(10), 100.0, ANNA)
+    _update(usage, _at(10, 30), 102.0, ANNA)
+    await _publish(usage, _at(11))
+    assert "Wallbox: Kona" not in published
+
+    client = usage.coordinator.client
+    client.async_get_rfid_list.return_value = [{**ANNA, "label": "Kona"}, BEN]
+    await _publish(usage, _at(12))
+    assert published["Wallbox: Kona"] == []
+    assert published["Wallbox: Kona (cost)"] == []
+    assert not any("Ben" in name for name in published)  # never charged
+
+    # The running session still carries the old label, and the list may fail.
+    client.async_get_rfid_list.side_effect = TimeoutError
+    _update(usage, _at(12, 30), 103.0, ANNA)
+    await _publish(usage, _at(13))
+    assert published["Wallbox: Kona"][-1]["sum"] == 3.0

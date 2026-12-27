@@ -231,8 +231,9 @@ class CardUsage:
     # --- Booking -------------------------------------------------------------------
 
     def _book(self, card: Card, kwh: float, hour: datetime) -> None:
-        entry = self._cards.setdefault(card.key, {"name": card.name, "energy": 0.0, "cost": None})
-        entry["name"] = card.name
+        # The label only names new cards: sessions keep the label they were
+        # started with, so later names come from _async_update_names.
+        self._cards.setdefault(card.key, {"name": card.name, "energy": 0.0, "cost": None})
         bookings = self._pending.setdefault(hour.isoformat(), {})
         bookings[card.key] = bookings.get(card.key, 0.0) + kwh
 
@@ -348,6 +349,7 @@ class CardUsage:
 
     async def _async_publish(self) -> None:
         """Writes all completed hours to the recorder."""
+        await self._async_update_names()
         price = self.entry.options.get(CONF_PRICE_PER_KWH)
         async with self._lock:
             if price is not None:
@@ -377,6 +379,25 @@ class CardUsage:
                 self._add_statistics(key, "cost", rows)
             await self._store.async_save(self._as_dict())
             self._store.async_delay_save(self._as_dict, SAVE_DELAY_SECONDS)
+
+    async def _async_update_names(self) -> None:
+        """Takes over the current labels from the wallbox's card list."""
+        try:
+            rfid_list = await self.coordinator.client.async_get_rfid_list()
+        except Exception:
+            _LOGGER.debug("Could not read the RFID list, keeping the card names", exc_info=True)
+            return
+        for raw in rfid_list:
+            card = card_from_authorization(raw)
+            stored = self._cards.get(card.key)
+            if stored is None or stored["name"] == card.name:
+                continue
+            stored["name"] = card.name
+            # No new rows, this only renames the statistics that exist already.
+            if stored["energy"] > 0:
+                self._add_statistics(card.key, "energy", [])
+            if stored["cost"] is not None:
+                self._add_statistics(card.key, "cost", [])
 
     def _add_statistics(self, key: str, kind: str, rows: list[StatisticData]) -> None:
         is_energy = kind == "energy"

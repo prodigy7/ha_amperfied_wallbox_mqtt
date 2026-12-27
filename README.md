@@ -98,24 +98,30 @@ solar power are not considered.
 **Energy dashboard:** add the energy statistics under **Settings → Dashboards → Energy →
 Individual devices**. If the wallbox itself is already listed there, select it as the upstream
 device of each card, otherwise the energy is counted twice. The dashboard shows no costs for
-individual devices, use a statistics card for them:
+individual devices, use a statistics card for them.
+
+**Dashboard card:** add a "Statistics graph" card and pick the statistics by their name. In YAML
+you need their IDs, which are listed in the **Statistics** tab of **Tools** ("Developer Tools"
+before Home Assistant 2026.8), search for "Wallbox":
 
 ```yaml
 type: statistics-graph
 title: Charging costs per card
 chart_type: bar
-period: month        # or day, week
+period: month        # or day, week, year
 days_to_show: 365
 stat_types:
   - change
-entities:            # pick your own "(cost)" statistics in the card editor
+entities:            # your own IDs; the ones ending in _energy show the consumption
   - amperfied_wallbox:abcd1234_card_0a1b2c3d_cost
   - amperfied_wallbox:abcd1234_unassigned_cost
 ```
 
-**Good to know:** a card is recognized by its ID, so it keeps its statistics when you rename it.
-The ID itself is only used as a hash. The wallbox knows cards, not cars: to tell cars apart, use a
-separate card for each.
+Don't set a `name` for the entries if you want the card to follow a renamed RFID card.
+
+**Good to know:** a card is recognized by its ID, so it keeps its statistics when you rename it on
+the wallbox. The new name appears after the next full hour. The ID itself is only used as a hash.
+The wallbox knows cards, not cars: to tell cars apart, use a separate card for each.
 
 ### Usage examples
 
