@@ -30,3 +30,40 @@ get_charge_log:
       example: "2026-07-18T23:59:59+02:00"
       selector:
         text:
+
+assign_usage:
+  name: Assign usage to a card
+  description: >-
+    Moves charging that is booked to "Not assigned" to an RFID card, including
+    its costs, e.g. for sessions missing in the wallbox's charge log. Standby
+    consumption stays unassigned. Only changes the statistics in Home
+    Assistant, nothing on the wallbox. Cannot be undone.
+  fields:
+    config_entry_id:
+      name: Config entry
+      description: >-
+        Which wallbox config entry to use. Only needed if more than one
+        wallbox is configured.
+      required: false
+      selector:
+        text:
+    card:
+      name: Card
+      description: >-
+        Name of the card as shown in the statistics, without "Wallbox: ".
+      required: true
+      example: "Family car"
+      selector:
+        text:
+    start:
+      name: Start
+      description: Only move charging from this time on. Default is everything.
+      required: false
+      selector:
+        datetime:
+    end:
+      name: End
+      description: Only move charging before this time. Default is everything.
+      required: false
+      selector:
+        datetime:
