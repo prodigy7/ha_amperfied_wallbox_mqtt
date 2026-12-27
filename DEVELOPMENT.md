@@ -16,7 +16,7 @@ working on the integration itself.
 ├── tests/                             # Offline, fixture-based unit tests (see below)
 └── custom_components/
     └── amperfied_wallbox/
-        ├── __init__.py                # Config entry setup/unload, get_charge_log service
+        ├── __init__.py                # Config entry setup/unload, services
         ├── api.py                     # Async MQTT client, login/token refresh
         ├── binary_sensor.py           # Binary sensors: EV connected, using default password
         ├── button.py                  # Button entity: manual charge authorization
@@ -29,7 +29,7 @@ working on the integration itself.
         ├── frontend/usage-card.js     # Dashboard card (plain JavaScript, no build step)
         ├── manifest.json
         ├── sensor.py                  # Sensor entities (power, energy, status, ...)
-        ├── services.yaml              # get_charge_log service definition
+        ├── services.yaml              # get_charge_log and assign_usage service definitions
         ├── strings.json               # UI text (source for translations)
         └── translations/
             ├── en.json

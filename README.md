@@ -96,6 +96,19 @@ Configure**. The first price also applies to the past. Later changes only apply 
 unless you select "Recalculate all past costs". It is a fixed price: dynamic tariffs and free
 solar power are not considered.
 
+**Correcting "Not assigned":** some sessions may be missing in the wallbox's charge log, so nobody
+knows which card they belong to. If you do, the `assign_usage` action (**Developer tools →
+Actions**) moves them to a card, including the costs. Standby consumption stays unassigned. Without
+`start` and `end` it moves everything so far, and it can't be undone:
+
+```yaml
+action: amperfied_wallbox.assign_usage
+data:
+  card: Family car              # the name shown in the statistics
+  start: "2026-12-04 00:00:00"  # optional
+  end: "2026-12-05 00:00:00"    # optional
+```
+
 **Energy dashboard:** add the energy statistics under **Settings → Dashboards → Energy →
 Individual devices**. If the wallbox itself is already listed there, select it as the upstream
 device of each card, otherwise the energy is counted twice. The dashboard shows no costs for

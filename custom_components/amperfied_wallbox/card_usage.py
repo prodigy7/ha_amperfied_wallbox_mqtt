@@ -34,6 +34,7 @@ from homeassistant.components.recorder.statistics import (
 from homeassistant.components.recorder.tasks import SynchronizeTask
 from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_utc_time_change
 from homeassistant.helpers.start import async_at_started
@@ -62,6 +63,8 @@ RECORDER_WAIT_SECONDS = 60
 SAVE_DELAY_SECONDS = 2 * 3600
 # A larger drop than this means the meter was replaced, not a glitch.
 METER_RESET_KWH = 1.0
+# An hour with less than this is standby (about 0.002 kWh), not charging.
+CHARGING_KWH_PER_HOUR = 0.1
 _EPOCH = datetime(2000, 1, 1, tzinfo=UTC)
 # Everything the wallbox has, including entries from before its clock was set.
 _LOG_START = "2020-01-01T00:00:00+0100"
@@ -379,6 +382,59 @@ class CardUsage:
                 self._add_statistics(key, "cost", rows)
             await self._store.async_save(self._as_dict())
             self._store.async_delay_save(self._as_dict, SAVE_DELAY_SECONDS)
+
+    async def async_assign_unassigned(
+        self, name: str, start: datetime | None = None, end: datetime | None = None
+    ) -> dict[datetime, float]:
+        """Moves charging booked to nobody to the card called `name`.
+
+        For sessions missing in the wallbox's charge log. Standby consumption
+        stays where it is. Returns the moved energy per hour.
+        """
+        source = NOT_ASSIGNED.key
+        names = {key: card["name"] for key, card in self._cards.items() if key != source}
+        targets = [key for key in names if names[key] == name]
+        if len(targets) != 1:
+            raise ServiceValidationError(
+                f"Expected exactly one card called '{name}', found {len(targets)}. "
+                f"Known cards: {', '.join(sorted(names.values())) or 'none'}"
+            )
+        target = targets[0]
+        async with self._lock:
+            await self._async_wait_for_recorder()
+            moved = {
+                hour: kwh
+                for hour, kwh in await self._async_hourly(self.statistic_id(source, "energy"))
+                if kwh >= CHARGING_KWH_PER_HOUR
+                and (start is None or hour >= start)
+                and (end is None or hour < end)
+            }
+            if not moved:
+                return {}
+            await self._async_move(source, target, "energy", set(moved))
+            if None in (self._cards[source]["cost"], self._cards[target]["cost"]):
+                # Not calculated yet, the next publish derives them from the energy.
+                self._cards[source]["cost"] = self._cards[target]["cost"] = None
+            else:
+                await self._async_move(source, target, "cost", set(moved))
+            await self._store.async_save(self._as_dict())
+        return moved
+
+    async def _async_move(self, source: str, target: str, kind: str, hours: set[datetime]) -> None:
+        """Moves the given hours between two statistics and rewrites both."""
+        source_rows = dict(await self._async_hourly(self.statistic_id(source, kind)))
+        target_rows = dict(await self._async_hourly(self.statistic_id(target, kind)))
+        for hour in hours & source_rows.keys():
+            target_rows[hour] = target_rows.get(hour, 0.0) + source_rows[hour]
+            source_rows[hour] = 0.0
+        for key, values in ((source, source_rows), (target, target_rows)):
+            total = 0.0
+            rows = []
+            for hour in sorted(values):
+                total = round(total + values[hour], 6)
+                rows.append(StatisticData(start=hour, state=round(values[hour], 6), sum=total))
+            self._add_statistics(key, kind, rows)
+            self._cards[key][kind] = total
 
     async def _async_update_names(self) -> None:
         """Takes over the current labels from the wallbox's card list."""

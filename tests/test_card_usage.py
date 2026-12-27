@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import pytest_asyncio
 from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.amperfied_wallbox import card_usage
 from custom_components.amperfied_wallbox.card_usage import (
@@ -308,3 +309,75 @@ async def test_renamed_card_updates_the_statistics_without_a_new_session(
     _update(usage, _at(12, 30), 103.0, ANNA)
     await _publish(usage, _at(13))
     assert published["Wallbox: Kona"][-1]["sum"] == 3.0
+
+
+async def _assign(usage: Any, published: dict[str, list[Any]], *args: Any) -> dict[datetime, float]:
+    """Assigns with a recorder that knows what was published so far."""
+
+    async def _hourly(statistic_id: str) -> list[tuple[datetime, float]]:
+        kind = statistic_id.rsplit("_", 1)[1]
+        key = next(k for k in usage._cards if usage.statistic_id(k, kind) == statistic_id)
+        name = f"Wallbox: {usage._cards[key]['name']}" + (" (cost)" if kind == "cost" else "")
+        return list({row["start"]: row["state"] for row in published.get(name, [])}.items())
+
+    with (
+        patch.object(usage, "_async_wait_for_recorder", AsyncMock()),
+        patch.object(usage, "_async_hourly", _hourly),
+    ):
+        return await usage.async_assign_unassigned(*args)
+
+
+async def _unassigned_sessions(usage: Any) -> None:
+    """Anna charges at 10, nobody at 11 and 13, with standby at 12."""
+    await _catch_up(usage, _at(10), 100.0, {})
+    _update(usage, _at(10, 30), 103.0, ANNA)
+    _update(usage, _at(11, 30), 107.0, {})
+    _update(usage, _at(12, 30), 107.002, {})
+    _update(usage, _at(13, 30), 112.002, {})
+    await _publish(usage, _at(14))
+
+
+@pytest.mark.asyncio
+async def test_assigning_moves_charging_but_not_standby(
+    usage: Any, published: dict[str, list[Any]]
+) -> None:
+    await _unassigned_sessions(usage)
+
+    assert await _assign(usage, published, "Anna") == pytest.approx({_at(11): 4.0, _at(13): 5.0})
+
+    assert _sums(published) == {
+        "Wallbox: Anna": 12.0,
+        "Wallbox: Anna (cost)": 6.0,
+        "Wallbox: Not assigned": 0.002,
+        "Wallbox: Not assigned (cost)": 0.001,
+    }
+    # Later bookings continue from the corrected totals.
+    _update(usage, _at(14, 30), 113.002, ANNA)
+    await _publish(usage, _at(15))
+    assert published["Wallbox: Anna"][-1]["sum"] == 13.0
+    assert published["Wallbox: Anna (cost)"][-1]["sum"] == 6.5
+    # A second call has nothing left to move.
+    assert await _assign(usage, published, "Anna") == {}
+
+
+@pytest.mark.asyncio
+async def test_assigning_a_time_window(usage: Any, published: dict[str, list[Any]]) -> None:
+    await _unassigned_sessions(usage)
+
+    assert list(await _assign(usage, published, "Anna", _at(12), _at(14))) == [_at(13)]
+
+    assert _sums(published)["Wallbox: Anna"] == 8.0
+    assert _sums(published)["Wallbox: Not assigned"] == 4.002
+
+
+@pytest.mark.asyncio
+async def test_assigning_to_an_unknown_card_changes_nothing(
+    usage: Any, published: dict[str, list[Any]]
+) -> None:
+    await _unassigned_sessions(usage)
+    before = _sums(published)
+
+    with pytest.raises(ServiceValidationError, match="Known cards: Anna"):
+        await _assign(usage, published, "Ben")
+
+    assert _sums(published) == before
