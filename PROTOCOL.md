@@ -547,6 +547,12 @@ the list of charging sessions (newest first, live-verified):
 `energymanager/authenticate`, `uuid`/`cardnum`/`secure` are missing, e.g.
 `{"source":"web","label":"admin"}`).
 
+**`meter.posBegin`/`posEnd` and gaps, observed in one complete log (118 entries, 2025-03 to
+2026-12):** both are readings of the same counter as `powermeter/energy`, and `energy` always
+equals `posEnd - posBegin`. A session is only logged after unplugging. The log is **not
+complete**: comparing it with the recorded meter showed four charges (11 to 31 kWh) without any
+entry. `card_usage.py` therefore books such energy as "Not assigned".
+
 ## Example payload for the `rfidList/get` response
 
 ```json

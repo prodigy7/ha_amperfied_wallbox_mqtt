@@ -20,7 +20,8 @@ working on the integration itself.
         ├── api.py                     # Async MQTT client, login/token refresh
         ├── binary_sensor.py           # Binary sensors: EV connected, using default password
         ├── button.py                  # Button entity: manual charge authorization
-        ├── config_flow.py             # Setup via the HA UI
+        ├── card_usage.py              # Energy/cost statistics per RFID card
+        ├── config_flow.py             # Setup and options via the HA UI
         ├── const.py                   # Domain, topics, config keys
         ├── coordinator.py             # DataUpdateCoordinator (push-based)
         ├── diagnostics.py             # RFID list + telemetry snapshot export

@@ -7,7 +7,14 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+)
 
 from .api import (
     AmperfiedWallboxAuthError,
@@ -15,7 +22,15 @@ from .api import (
     AmperfiedWallboxConnectionError,
     async_discover_device_prefix,
 )
-from .const import CONF_DEVICE_PREFIX, CONF_HOST, CONF_PASSWORD, CONF_USERNAME, DOMAIN
+from .const import (
+    CONF_DEVICE_PREFIX,
+    CONF_HOST,
+    CONF_PASSWORD,
+    CONF_PRICE_PER_KWH,
+    CONF_RECALCULATE_COSTS,
+    CONF_USERNAME,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,6 +74,13 @@ class AmperfiedWallboxConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for amperfied_wallbox."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> AmperfiedWallboxOptionsFlow:
+        return AmperfiedWallboxOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -130,4 +152,37 @@ class AmperfiedWallboxConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema({vol.Required(CONF_PASSWORD): str}),
             errors=errors,
             description_placeholders={"host": reauth_entry.data[CONF_HOST]},
+        )
+
+
+class AmperfiedWallboxOptionsFlow(config_entries.OptionsFlowWithReload):
+    """Energy price for the costs per card. A changed price reloads the entry."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        if user_input is not None:
+            recalculate = user_input.pop(CONF_RECALCULATE_COSTS, False)
+            coordinator = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
+            if recalculate and coordinator is not None:
+                coordinator.card_usage.async_recalculate_costs()
+                if user_input == self.config_entry.options:
+                    # Nothing changed, so saving the options doesn't reload.
+                    self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+            return self.async_create_entry(data=user_input)
+
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_PRICE_PER_KWH): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0,
+                        step="any",
+                        mode=NumberSelectorMode.BOX,
+                        unit_of_measurement=f"{self.hass.config.currency}/kWh",
+                    )
+                ),
+                vol.Optional(CONF_RECALCULATE_COSTS, default=False): BooleanSelector(),
+            }
+        )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(schema, self.config_entry.options),
         )
