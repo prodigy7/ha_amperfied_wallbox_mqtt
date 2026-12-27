@@ -12,6 +12,8 @@ from homeassistant.exceptions import (
     HomeAssistantError,
     ServiceValidationError,
 )
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
 from .api import (
     AmperfiedWallboxAuthError,
@@ -21,8 +23,11 @@ from .api import (
 from .card_usage import async_remove_stored_usage
 from .const import CONF_DEVICE_PREFIX, CONF_HOST, CONF_PASSWORD, CONF_USERNAME, DOMAIN
 from .coordinator import AmperfiedWallboxCoordinator
+from .dashboard_card import async_register_dashboard_card
 
 _LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: list[str] = ["sensor", "binary_sensor", "button", "switch"]
 
@@ -64,6 +69,12 @@ async def _async_handle_get_charge_log(hass: HomeAssistant, call: ServiceCall) -
         ) from err
     except AmperfiedWallboxConnectionError as err:
         raise HomeAssistantError(f"Not connected to the wallbox: {err}") from err
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Registers what all wallboxes share."""
+    await async_register_dashboard_card(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

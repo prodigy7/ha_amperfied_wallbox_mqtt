@@ -41,7 +41,8 @@ temperature, EV/wallbox/energy-manager state, limit reason, phase switch state, 
 authorization source, solar surplus/grid/house power, last charge session), 2 binary sensors
 (EV connected, using default password), 3 buttons (manual charge authorization, pause charging,
 resume charging), a Boost switch (forces the charging current, bypassing PV-surplus/load-
-management strategy -- see issue #1), energy and cost statistics per RFID card (see below), a
+management strategy -- see issue #1), energy and cost statistics per RFID card with a dashboard card
+(see below), a
 `get_charge_log` service, RFID/device-detail
 diagnostics, and device info (firmware/hardware version, serial, MAC addresses) on the HA
 device page.
@@ -98,9 +99,25 @@ solar power are not considered.
 **Energy dashboard:** add the energy statistics under **Settings → Dashboards → Energy →
 Individual devices**. If the wallbox itself is already listed there, select it as the upstream
 device of each card, otherwise the energy is counted twice. The dashboard shows no costs for
-individual devices, use a statistics card for them.
+individual devices, the card below does.
 
-**Dashboard card:** add a "Statistics graph" card and pick the statistics by their name. In YAML
+#### Dashboard card
+
+The integration brings its own card for this: consumption and costs per RFID card, with buttons to
+switch between day, week, month and year. It finds all statistics by itself and also follows
+renamed and new cards. It is available in English and German, and uses the colors of your theme.
+
+Edit your dashboard, choose **Add card** and search for "Wallbox usage per card", or in YAML:
+
+```yaml
+type: custom:amperfied-wallbox-usage-card
+period: month        # preselected: day, week, month (default) or year
+```
+
+There is nothing else to install. If the card is missing after an update, restart Home Assistant and
+reload the page in your browser (in the app: "Reset frontend cache" in its settings).
+
+For a chart of your own, use a "Statistics graph" card and pick the statistics by their name. In YAML
 you need their IDs, which are listed in the **Statistics** tab of **Tools** ("Developer Tools"
 before Home Assistant 2026.8), search for "Wallbox":
 
@@ -117,7 +134,7 @@ entities:            # your own IDs; the ones ending in _energy show the consump
   - amperfied_wallbox:abcd1234_unassigned_cost
 ```
 
-Don't set a `name` for the entries if you want the card to follow a renamed RFID card.
+Don't set a `name` for the entries if you want the chart to follow a renamed RFID card.
 
 **Good to know:** a card is recognized by its ID, so it keeps its statistics when you rename it on
 the wallbox. The new name appears after the next full hour. The ID itself is only used as a hash.

@@ -24,7 +24,9 @@ working on the integration itself.
         ├── config_flow.py             # Setup and options via the HA UI
         ├── const.py                   # Domain, topics, config keys
         ├── coordinator.py             # DataUpdateCoordinator (push-based)
+        ├── dashboard_card.py          # Serves and registers the dashboard card
         ├── diagnostics.py             # RFID list + telemetry snapshot export
+        ├── frontend/usage-card.js     # Dashboard card (plain JavaScript, no build step)
         ├── manifest.json
         ├── sensor.py                  # Sensor entities (power, energy, status, ...)
         ├── services.yaml              # get_charge_log service definition
